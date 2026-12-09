@@ -63,6 +63,7 @@ export class ScriptRunComponent implements OnInit, OnDestroy {
   private logSub?: Subscription;
   private runStartedAt = 0;
   private novncOpenedForRun = false;
+  private novncWindow: Window | null = null;
 
   constructor(
     private readonly route: ActivatedRoute,
@@ -143,6 +144,7 @@ export class ScriptRunComponent implements OnInit, OnDestroy {
       } else if (event.type === 'exit') {
         this.status.set(event.status ?? null);
         const manifest = this.manifest();
+        if (event.status === 'finished' && manifest?.id === 'multi_search_parser') this.closeNovnc();
         if (event.status === 'finished' && manifest) this.downloadNewOutputs(manifest.id);
       }
     });
@@ -256,13 +258,25 @@ export class ScriptRunComponent implements OnInit, OnDestroy {
   }
 
   openNovnc(): void {
+    if (this.novncWindow && !this.novncWindow.closed) {
+      this.novncWindow.focus();
+      this.novncAttention.set(false);
+      return;
+    }
+
     const popup = window.open(environment.novncUrl, '_blank');
     if (popup) {
       popup.opener = null;
+      this.novncWindow = popup;
       this.novncAttention.set(false);
     } else {
       this.novncAttention.set(true);
     }
+  }
+
+  private closeNovnc(): void {
+    if (this.novncWindow && !this.novncWindow.closed) this.novncWindow.close();
+    this.novncWindow = null;
   }
 
   private detectBrowserProblem(text: string): void {
